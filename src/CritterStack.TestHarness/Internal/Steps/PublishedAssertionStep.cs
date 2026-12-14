@@ -10,7 +10,7 @@ namespace CritterStack.TestHarness.Internal.Steps;
 /// Asserts that the most recent <c>When</c> sent a message, using the tracked session's <c>Sent</c> records.
 /// </summary>
 /// <typeparam name="TMessage">The message type.</typeparam>
-internal sealed class PublishedAssertionStep<TMessage> : IScenarioStep
+internal sealed class PublishedAssertionStep<TMessage> : IExpectsMessage
 {
     private readonly Func<TMessage, bool>? _predicate;
 
@@ -27,6 +27,9 @@ internal sealed class PublishedAssertionStep<TMessage> : IScenarioStep
     public StepKind Kind => StepKind.Then;
 
     /// <inheritdoc/>
+    public Type? Expected => typeof(TMessage);
+
+    /// <inheritdoc/>
     public string Describe() => $"ThenPublished<{Failure.TypeName(typeof(TMessage))}>";
 
     /// <inheritdoc/>
@@ -38,7 +41,7 @@ internal sealed class PublishedAssertionStep<TMessage> : IScenarioStep
                 $"{context.ActionLabel} threw, so there is no tracked session to check",
                 context.ActionException);
 
-        var sent = tracked.Sent.AllMessages().ToList();
+        var sent = context.SentMessages(tracked);
         var found = sent.OfType<TMessage>()
             .Any(m => _predicate is null || Predicates.Evaluate(context, () => _predicate(m)));
         if (!found)

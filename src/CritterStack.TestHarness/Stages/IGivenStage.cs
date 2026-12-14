@@ -90,6 +90,36 @@ public interface IGivenStage
         where TAggregate : class;
 
     /// <summary>
+    /// Stores a document for the scenario's tenant in the current store (see <c>InStore</c>), in its own
+    /// <c>SaveChangesAsync</c>: reference data a handler reads, or a saga document at a given step.
+    /// </summary>
+    /// <typeparam name="TDocument">The document type.</typeparam>
+    /// <param name="document">The document. Use a fresh id per test.</param>
+    /// <returns>The Given stage.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="document"/> is null.</exception>
+    IGivenStage GivenDocument<TDocument>(TDocument document)
+        where TDocument : class;
+
+    /// <summary>
+    /// Sends a message to the endpoint Wolverine routes it to (<c>SendAsync</c>) under message tracking, after running
+    /// projection sync if anything was written since the last sync. The handler runs from its queue, so its full error
+    /// policy applies (retries, scheduled retries, dead letters, custom actions). Handler failures are recorded for
+    /// <c>ThenAttempts</c>, <c>ThenRetried</c> and <c>ThenDeadLettered</c> instead of failing the scenario, and nothing
+    /// is left for <c>ThenThrows</c>. A message with no route fails at once.
+    /// </summary>
+    /// <param name="message">Builds the message. Called when the step runs.</param>
+    /// <returns>The command stage, whose Thens refer to this message.</returns>
+    ICommandStage WhenSent(Func<object> message);
+
+    /// <summary>
+    /// Publishes a message to every endpoint Wolverine routes it to (<c>PublishAsync</c>) under message tracking.
+    /// Otherwise the same as <c>WhenSent</c>.
+    /// </summary>
+    /// <param name="message">Builds the message. Called when the step runs.</param>
+    /// <returns>The command stage, whose Thens refer to this message.</returns>
+    ICommandStage WhenPublished(Func<object> message);
+
+    /// <summary>
     /// Invokes a command through Wolverine under message tracking, after running projection sync if anything was
     /// written since the last sync. A handler exception is captured for <c>ThenThrows</c>.
     /// </summary>

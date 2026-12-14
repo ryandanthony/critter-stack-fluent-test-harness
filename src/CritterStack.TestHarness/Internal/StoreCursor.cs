@@ -27,6 +27,10 @@ internal sealed class StoreCursor
         _services = services;
     }
 
+    /// <summary>Gets the current store, for document steps.</summary>
+    /// <value>The store.</value>
+    internal StoreRef Current => _current;
+
     /// <summary>
     /// Places a stream id in the current store.
     /// </summary>

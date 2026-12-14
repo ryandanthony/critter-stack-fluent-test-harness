@@ -24,6 +24,7 @@ The [design](../design/README.md) unifies these PDRs with the [ADRs](../architec
 | [PDR-0012](./PDR-0012-docs-published-as-a-website.md) | User docs are published as a website | accepted |
 | [PDR-0013](./PDR-0013-string-and-strongly-typed-stream-ids.md) | Scenarios support string and strongly typed stream ids | accepted |
 | [PDR-0014](./PDR-0014-ancillary-document-stores.md) | Scenarios can use ancillary document stores | accepted |
+| [PDR-0015](./PDR-0015-error-policies-scheduled-messages-and-sagas.md) | Scenarios can test error policies, scheduled messages and sagas | accepted |
 
 ## Template
 

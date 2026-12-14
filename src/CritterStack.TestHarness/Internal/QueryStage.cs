@@ -76,6 +76,23 @@ internal sealed class QueryStage<TResponse> : IQueryStage<TResponse>
         Add(new ThrowsAssertionStep<TException>(predicate));
 
     /// <inheritdoc/>
+    public IQueryStage<TResponse> ThenDocument<TDocument>(object id, Func<TDocument, bool>? predicate = null)
+        where TDocument : class =>
+        Add(MessageSteps.Document<TDocument>(_builder.Store.Current, id, expectDocument: true, predicate));
+
+    /// <inheritdoc/>
+    [SuppressMessage("Major Code Smell", "S4018:Generic methods should provide type parameters", Justification = "Implements IThenStage.ThenNoDocument<TDocument>.")]
+    public IQueryStage<TResponse> ThenNoDocument<TDocument>(object id)
+        where TDocument : class =>
+        Add(MessageSteps.Document<TDocument>(_builder.Store.Current, id, expectDocument: false, null));
+
+    /// <inheritdoc/>
+    public ICommandStage WhenSent(Func<object> message) => _builder.WhenSent(message);
+
+    /// <inheritdoc/>
+    public ICommandStage WhenPublished(Func<object> message) => _builder.WhenPublished(message);
+
+    /// <inheritdoc/>
     public ICommandStage When(Func<object> command) => _builder.When(command);
 
     /// <inheritdoc/>

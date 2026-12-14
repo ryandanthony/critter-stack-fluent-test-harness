@@ -20,6 +20,7 @@ await TestHarness
 - `ThenAppended` checks only what the command or request appended, not events from the Givens.
 - `WhenHttp` tests endpoints in the same chain: `ThenStatusCode`, `ThenResponse<T>`, `ThenAppended`, `ThenPublished`.
 - Handler exceptions can be asserted with `ThenThrows`; setup problems fail at once with a clear message.
+- Error policies and sagas: `WhenSent` runs a message through its queue, then `ThenAttempts`, `ThenRetried`, `ThenDeadLettered`, `ThenScheduled`, `WhenScheduledMessagesPlayed`, `ThenNotPublished`, `GivenDocument` and `ThenDocument` check what happened.
 - Failures show the actual events, messages and responses as JSON.
 
 ## Documentation

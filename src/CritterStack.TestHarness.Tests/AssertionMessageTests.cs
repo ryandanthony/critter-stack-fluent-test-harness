@@ -6,7 +6,6 @@
 
 using CritterStack.TestHarness.Tests.Infrastructure;
 using CritterStack.TestHarness.Tests.TestDomain;
-using Marten.Exceptions;
 using static CritterStack.TestHarness.Tests.Scenarios;
 
 namespace CritterStack.TestHarness.Tests;
@@ -120,7 +119,7 @@ public sealed class AssertionMessageTests(NoDaemonHostFixture fixture)
         Assert.StartsWith("step 1 GivenStream<Widget>", failure.Message, StringComparison.Ordinal);
         Assert.Contains("writing the Given failed with ExistingStreamIdCollisionException", failure.Message, StringComparison.Ordinal);
         Assert.Contains("use a fresh id per test", failure.Message, StringComparison.Ordinal);
-        Assert.IsType<ExistingStreamIdCollisionException>(failure.InnerException);
+        Assert.Equal("ExistingStreamIdCollisionException", failure.InnerException?.GetType().Name); // Marten 10 moved its namespace
     }
 
     [Fact]

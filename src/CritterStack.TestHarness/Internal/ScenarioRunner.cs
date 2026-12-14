@@ -34,7 +34,7 @@ internal static class ScenarioRunner
     {
         PlanSnapshots(steps);
 
-        var stepStores = steps.OfType<IStreamStep>().Select(s => s.Stream.Store);
+        var stepStores = steps.OfType<IStreamStep>().Select(s => s.Stream.Store).Concat(steps.OfType<IStoreStep>().Select(s => s.Store));
         var context = new ScenarioContext(host, options, tenantId, [.. stepStores, .. extraStores]);
         CheckStreamIdentity(steps, context);
         try
@@ -83,9 +83,9 @@ internal static class ScenarioRunner
     }
 
     /// <summary>
-    /// Tells each <c>When</c> and <c>WhenHttp</c> which streams the appended-event assertions after it will read, so it
-    /// can snapshot their versions before running, and tells each <c>WhenHttp</c> whether a <c>ThenStatusCode</c>
-    /// follows it.
+    /// Tells each tracked action which streams the appended-event assertions after it will read, so it can snapshot their
+    /// versions before running, and which messages the <c>ThenPublished</c> steps after it expect. Tells each
+    /// <c>WhenHttp</c> whether a <c>ThenStatusCode</c> follows it.
     /// </summary>
     private static void PlanSnapshots(IReadOnlyList<IScenarioStep> steps)
     {
@@ -95,6 +95,7 @@ internal static class ScenarioRunner
             if (step is ISnapshottingStep snapshotting)
             {
                 snapshotting.SnapshotIds.Clear();
+                snapshotting.ExpectedMessages.Clear();
                 if (snapshotting is WhenHttpStep http)
                 {
                     http.StatusAsserted = false;
@@ -109,6 +110,10 @@ internal static class ScenarioRunner
             else if (current is not null && step is StreamAssertionStep { Scope: StreamScope.Appended } appended)
             {
                 current.SnapshotIds.Add(appended.Stream);
+            }
+            else if (current is not null && step is IExpectsMessage { Expected: { } expected })
+            {
+                current.ExpectedMessages.Add(expected);
             }
             else if (current is WhenHttpStep http && step is StatusCodeAssertionStep)
             {

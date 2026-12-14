@@ -112,6 +112,16 @@ internal sealed class ScenarioContext
     /// <value>The tracked session, or null if the command threw.</value>
     internal ITrackedSession? TrackedSession { get; set; }
 
+    /// <summary>Gets or sets when each envelope the most recent action requeued was requeued, for scheduled-retry
+    /// delays.</summary>
+    /// <value>Envelope id to time; empty when the action recorded none.</value>
+    internal IReadOnlyDictionary<Guid, DateTimeOffset> RequeuedAt { get; set; } = new Dictionary<Guid, DateTimeOffset>();
+
+    /// <summary>Gets or sets the message the most recent <c>WhenSent</c> or <c>WhenPublished</c> sent itself, which the
+    /// published-message assertions leave out.</summary>
+    /// <value>The message, or null.</value>
+    internal object? SentByAction { get; set; }
+
     /// <summary>Gets or sets the response of the most recent <c>WhenQuery</c>.</summary>
     /// <value>The response, already checked to be the expected type.</value>
     internal object? QueryResult { get; set; }
@@ -136,9 +146,23 @@ internal sealed class ScenarioContext
         ActionException = null;
         ActionExceptionClaimed = false;
         TrackedSession = null;
+        SentByAction = null;
+        RequeuedAt = new Dictionary<Guid, DateTimeOffset>();
         QueryResult = null;
         HttpResult = null;
         Snapshots.Clear();
+    }
+
+    /// <summary>
+    /// Gets the messages the most recent action sent, from its tracked session's <c>Sent</c> records, leaving out the
+    /// message a <c>WhenSent</c> or <c>WhenPublished</c> sent itself.
+    /// </summary>
+    /// <param name="session">The action's tracked session.</param>
+    /// <returns>The sent messages.</returns>
+    internal List<object> SentMessages(ITrackedSession session)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        return [.. session.Sent.AllMessages().Where(m => !ReferenceEquals(m, SentByAction))];
     }
 
     /// <summary>

@@ -32,6 +32,10 @@ These are test setup problems. They fail the scenario at the step where they hap
 | `WhenHttp` under `ForTenant` without `HttpTenant` | `the scenario has ForTenant but HarnessOptions.HttpTenant is not set, so the request can't carry the tenant. ...` | none |
 | `WhenHttp` request configuration threw | `configuring the request threw <type>` | the exception |
 | `WhenHttp` tracking timed out | `Wolverine tracking timed out after <TrackingTimeout> (TrackingTimeout) waiting for the request and the messages it cascaded` | `TimeoutException` |
+| `WhenSent` or `WhenPublished` of a message with no route | `no Wolverine handler is registered for <Message>`, or `Wolverine has no route for <Message>, so nothing received it. ...` | `IndeterminateRoutesException`, or none |
+| `WhenScheduledMessagesPlayed` with no tracked session before it | `<action> has no tracked session to play scheduled messages from (it threw, or it was a WhenQuery)` | the action's exception, if any |
+| `WhenScheduledMessagesPlayed` with nothing scheduled | `<action> scheduled no messages, so there is nothing to play` | none |
+| A `GivenDocument` write failed | `storing the document failed with <type>` | the write's exception |
 | `WhenHttp` got an unexpected status | `expected a 2xx status, got <n>. To expect it, put ThenStatusCode(<n>) after this step.`, followed by the body | none |
 
 ## Handler exceptions
@@ -43,6 +47,8 @@ step 2 ThenAppended<WidgetRenamed>(…): step 1 When(FailWidget) threw WidgetExc
 ```
 
 If nothing follows the action, the step is `end of scenario`. The `InnerException` is the handler's exception. A cascaded handler's exception comes as an `AggregateException`, shown as `AggregateException [WidgetException]`.
+
+`WhenSent` and `WhenPublished` don't capture handler exceptions: they are data for `ThenAttempts`, `ThenRetried` and `ThenDeadLettered`.
 
 ## Assertion failures
 
@@ -56,6 +62,16 @@ If nothing follows the action, the step is `end of scenario`. The `InnerExceptio
 | `ThenAppendedCount` | `expected <n> event(s) appended by <action>, found <m>` | the appended events |
 | `ThenPublished` | `<action> did not send <Message> [matching the predicate]` | every sent message |
 | `ThenPublished` after a throw | `<action> threw, so there is no tracked session to check` | none |
+| `ThenNotPublished` | `<action> sent <Message> [matching the predicate]` | the matching messages |
+| `ThenAttempts` | `<action> ran <Message> [matching the predicate] <n> times, expected <m> attempts` | the handler activity |
+| `ThenRetried` | `<action> retried <Message> [matching the predicate] <n> times, expected <m> retries` | the handler activity |
+| `ThenDeadLettered` | `<action> did not dead-letter <Message> [matching the predicate] [because of <Exception>]` | the handler activity |
+| `ThenDeadLettered`, not in storage | `<action> moved <Message> to the error queue, but Wolverine's dead-letter storage has no envelope <id>` | none |
+| `ThenNotDeadLettered` | `<action> dead-lettered <Message> [matching the predicate]` | the handler activity |
+| `ThenScheduled` | `<action> did not schedule <Message> [matching the predicate] [with a delay of <delay>]` | every scheduled message |
+| `ThenDocument`, missing | `there is no <Document> with id <id> [for tenant <tenant>]` | none |
+| `ThenDocument`, predicate false | `the <Document> with id <id> did not match the predicate` | the document as JSON |
+| `ThenNoDocument` | `expected no <Document> with id <id> [for tenant <tenant>], but there is one` | the document as JSON |
 | `ThenResult` | `the result of <action> did not match the predicate` | the response as JSON |
 | `ThenResult` after a throw | `<action> threw <type>, so there is no result` | none |
 | `ThenThrows`, nothing thrown | `expected <T>, but <action> threw nothing` | none |
@@ -67,4 +83,13 @@ If nothing follows the action, the step is `end of scenario`. The `InnerExceptio
 | `ThenResponse`, empty body | `<action> answered <status> with an empty body, so there is no <TBody> to check` | none |
 | `ThenStatusCode` or `ThenResponse` after a throw | `<action> threw <type>, so there is no response` | none |
 
-Events are listed as `v<version> <Type> <json>`; messages as `<Type> <json>`.
+Events are listed as `v<version> <Type> <json>`; messages as `<Type> <json>`; scheduled messages as `<Type> in <delay> <json>`. Handler activity has one line per attempt, scheduled retry, dead letter and sent message, for example:
+
+```
+step 2 ThenAttempts<ChargeCard>(1): step 1 WhenSent(ChargeCard) ran ChargeCard 2 times, expected 1 attempts.
+Handler activity:
+  sent: ChargeCard {"CheckoutId":"…","FailuresBeforeSuccess":1}
+  attempt 1: ChargeCard {"CheckoutId":"…","FailuresBeforeSuccess":1}
+  attempt 2: ChargeCard {"CheckoutId":"…","FailuresBeforeSuccess":1}
+  sent: CardCharged {"CheckoutId":"…","Attempts":2}
+```

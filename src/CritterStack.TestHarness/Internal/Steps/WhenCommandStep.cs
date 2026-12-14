@@ -5,7 +5,6 @@
 // -----------------------------------------------------------------------
 
 using Wolverine;
-using Wolverine.Tracking;
 
 namespace CritterStack.TestHarness.Internal.Steps;
 
@@ -31,6 +30,9 @@ internal sealed class WhenCommandStep : ISnapshottingStep
     public HashSet<StreamAddress> SnapshotIds { get; } = [];
 
     /// <inheritdoc/>
+    public HashSet<Type> ExpectedMessages { get; } = [];
+
+    /// <inheritdoc/>
     public StepKind Kind => StepKind.Action;
 
     /// <inheritdoc/>
@@ -47,23 +49,29 @@ internal sealed class WhenCommandStep : ISnapshottingStep
         await ProjectionSyncRunner.SyncIfDirtyAsync(context, cancellationToken).ConfigureAwait(false);
         await StreamSnapshots.TakeAsync(context, SnapshotIds, cancellationToken).ConfigureAwait(false);
 
-        var tracking = context.Host.TrackActivity(context.Options.TrackingTimeout);
-        if (context.Options.IncludeExternalMessages)
-        {
-            tracking = tracking.IncludeExternalTransports();
-        }
-
         var tenantId = context.TenantId;
         var stopwatch = System.Diagnostics.Stopwatch.StartNew();
         try
         {
-            context.TrackedSession = await tracking
-                .ExecuteAndWaitAsync((Func<IMessageContext, Task>)(c => tenantId is null
+            var result = await TrackedActivity.RunAsync(
+                context,
+                ExpectedMessages,
+                c => tenantId is null
                     ? c.InvokeAsync(command, cancellationToken)
-                    : c.InvokeForTenantAsync(tenantId, command, cancellationToken)))
-                .ConfigureAwait(false);
+                    : c.InvokeForTenantAsync(tenantId, command, cancellationToken)).ConfigureAwait(false);
+            context.TrackedSession = result.Session;
+            context.RequeuedAt = result.RequeuedAt;
+            context.ActionException = result.HandlerFailure;
+            if (context.ActionException is null && result.TimedOut)
+            {
+                throw Failure.Create(context.CurrentStepLabel, ExceptionClassifier.TrackingTimeoutReason(command.GetType(), context.Options.TrackingTimeout));
+            }
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (HarnessAssertionException)
         {
             throw;
         }

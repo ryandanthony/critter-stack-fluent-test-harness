@@ -16,6 +16,7 @@ namespace CritterStack.TestHarness.Internal;
 /// <c>WhenHttp</c> returns a <see cref="QueryStage{TResponse}"/> or <see cref="HttpStage"/> that forwards back here,
 /// so the whole scenario shares one step list.
 /// </summary>
+[SuppressMessage("Major Code Smell", "S1200:Classes should not be coupled to too many other classes", Justification = "The builder implements the whole fluent surface, so it touches every step kind; new step kinds are built through Steps.MessageSteps.")]
 internal sealed class ScenarioBuilder : IScenarioStart, ICommandStage
 {
     private readonly IHost _host;
@@ -97,6 +98,28 @@ internal sealed class ScenarioBuilder : IScenarioStart, ICommandStage
         ArgumentNullException.ThrowIfNull(events);
         return Add(new GivenStreamStep(_store.TypedAddress(id), () => events(id), typeof(TAggregate)));
     }
+
+    /// <inheritdoc/>
+    public IGivenStage GivenDocument<TDocument>(TDocument document)
+        where TDocument : class
+    {
+        return Add(MessageSteps.GivenDocument(_store.Current, document));
+    }
+
+    /// <inheritdoc/>
+    public ICommandStage WhenSent(Func<object> message)
+    {
+        return Add(MessageSteps.When(message, publish: false));
+    }
+
+    /// <inheritdoc/>
+    public ICommandStage WhenPublished(Func<object> message)
+    {
+        return Add(MessageSteps.When(message, publish: true));
+    }
+
+    /// <inheritdoc/>
+    public ICommandStage WhenScheduledMessagesPlayed() => Add(MessageSteps.WhenScheduledMessagesPlayed());
 
     /// <inheritdoc/>
     public ICommandStage When(Func<object> command)
@@ -203,6 +226,47 @@ internal sealed class ScenarioBuilder : IScenarioStart, ICommandStage
     /// <inheritdoc/>
     public ICommandStage ThenPublished<TMessage>(Func<TMessage, bool>? predicate = null) =>
         Add(new PublishedAssertionStep<TMessage>(predicate));
+
+    /// <inheritdoc/>
+    public ICommandStage ThenNotPublished<TMessage>(Func<TMessage, bool>? predicate = null) =>
+        Add(MessageSteps.NotPublished(predicate));
+
+    /// <inheritdoc/>
+    public ICommandStage ThenAttempts<TMessage>(int expected, Func<TMessage, bool>? predicate = null) =>
+        Add(MessageSteps.Attempts(expected, retries: false, predicate));
+
+    /// <inheritdoc/>
+    public ICommandStage ThenRetried<TMessage>(int expected, Func<TMessage, bool>? predicate = null) =>
+        Add(MessageSteps.Attempts(expected, retries: true, predicate));
+
+    /// <inheritdoc/>
+    public ICommandStage ThenDeadLettered<TMessage>(Func<TMessage, bool>? predicate = null) =>
+        Add(MessageSteps.DeadLettered<TMessage, Exception>(expectDeadLetter: true, predicate));
+
+    /// <inheritdoc/>
+    [SuppressMessage("Major Code Smell", "S4018:Generic methods should provide type parameters", Justification = "Implements ThenDeadLettered<TMessage, TException>.")]
+    public ICommandStage ThenDeadLettered<TMessage, TException>(Func<TMessage, bool>? predicate = null)
+        where TException : Exception =>
+        Add(MessageSteps.DeadLettered<TMessage, TException>(expectDeadLetter: true, predicate));
+
+    /// <inheritdoc/>
+    public ICommandStage ThenNotDeadLettered<TMessage>(Func<TMessage, bool>? predicate = null) =>
+        Add(MessageSteps.DeadLettered<TMessage, Exception>(expectDeadLetter: false, predicate));
+
+    /// <inheritdoc/>
+    public ICommandStage ThenScheduled<TMessage>(Func<TMessage, bool>? predicate = null, TimeSpan? delay = null) =>
+        Add(MessageSteps.Scheduled(predicate, delay));
+
+    /// <inheritdoc/>
+    public ICommandStage ThenDocument<TDocument>(object id, Func<TDocument, bool>? predicate = null)
+        where TDocument : class =>
+        Add(MessageSteps.Document<TDocument>(_store.Current, id, expectDocument: true, predicate));
+
+    /// <inheritdoc/>
+    [SuppressMessage("Major Code Smell", "S4018:Generic methods should provide type parameters", Justification = "Implements IThenStage.ThenNoDocument<TDocument>.")]
+    public ICommandStage ThenNoDocument<TDocument>(object id)
+        where TDocument : class =>
+        Add(MessageSteps.Document<TDocument>(_store.Current, id, expectDocument: false, null));
 
     /// <inheritdoc/>
     [SuppressMessage("Major Code Smell", "S4018:Generic methods should provide type parameters", Justification = "Implements IThenStage.InStore<TStore>.")]
