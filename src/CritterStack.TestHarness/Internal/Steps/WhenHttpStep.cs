@@ -5,8 +5,6 @@
 // -----------------------------------------------------------------------
 
 using Alba;
-using Wolverine;
-using Wolverine.Tracking;
 
 namespace CritterStack.TestHarness.Internal.Steps;
 
@@ -34,6 +32,9 @@ internal sealed class WhenHttpStep : ISnapshottingStep
 
     /// <inheritdoc/>
     public HashSet<StreamAddress> SnapshotIds { get; } = [];
+
+    /// <inheritdoc/>
+    public HashSet<Type> ExpectedMessages { get; } = [];
 
     /// <summary>
     /// Gets or sets a value indicating whether a <c>ThenStatusCode</c> follows this step before the next action, set
@@ -96,23 +97,23 @@ internal sealed class WhenHttpStep : ISnapshottingStep
     /// </summary>
     private async Task<IScenarioResult?> SendTrackedAsync(ScenarioContext context, IAlbaHost host, CancellationToken cancellationToken)
     {
-        var tracking = context.Host.TrackActivity(context.Options.TrackingTimeout);
-        if (context.Options.IncludeExternalMessages)
-        {
-            tracking = tracking.IncludeExternalTransports();
-        }
-
         IScenarioResult? result = null;
         var stopwatch = System.Diagnostics.Stopwatch.StartNew();
         try
         {
-            context.TrackedSession = await tracking
-                .ExecuteAndWaitAsync((Func<IMessageContext, Task>)(async _ =>
-                {
-                    result = await host.Scenario(x => Configure(context, x)).ConfigureAwait(false);
-                }))
-                .ConfigureAwait(false);
-            return result;
+            var tracked = await TrackedActivity.RunAsync(
+                context,
+                ExpectedMessages,
+                async _ => result = await host.Scenario(x => Configure(context, x)).ConfigureAwait(false)).ConfigureAwait(false);
+            context.TrackedSession = tracked.Session;
+            context.RequeuedAt = tracked.RequeuedAt;
+            context.ActionException = tracked.HandlerFailure;
+            if (context.ActionException is null && tracked.TimedOut)
+            {
+                throw Failure.Create(context.CurrentStepLabel, TimeoutReason(context));
+            }
+
+            return context.ActionException is null ? result : null;
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -126,10 +127,7 @@ internal sealed class WhenHttpStep : ISnapshottingStep
         {
             if (ExceptionClassifier.IsTrackingTimeout(ex, context.Options.TrackingTimeout, stopwatch.Elapsed))
             {
-                throw Failure.Create(
-                    context.CurrentStepLabel,
-                    $"Wolverine tracking timed out after {context.Options.TrackingTimeout} (TrackingTimeout) waiting for the request and the messages it cascaded",
-                    ex);
+                throw Failure.Create(context.CurrentStepLabel, TimeoutReason(context), ex);
             }
 
             context.ActionException = ExceptionClassifier.HandlerException(ex);
@@ -140,6 +138,9 @@ internal sealed class WhenHttpStep : ISnapshottingStep
             context.ProjectionsDirty = true;
         }
     }
+
+    private static string TimeoutReason(ScenarioContext context) =>
+        $"Wolverine tracking timed out after {context.Options.TrackingTimeout} (TrackingTimeout) waiting for the request and the messages it cascaded";
 
     private void Configure(ScenarioContext context, Scenario scenario)
     {

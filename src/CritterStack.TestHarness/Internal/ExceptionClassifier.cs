@@ -43,11 +43,20 @@ internal static class ExceptionClassifier
 
         if (IsTrackingTimeout(exception, trackingTimeout, elapsed))
         {
-            return $"Wolverine tracking timed out after {trackingTimeout} (TrackingTimeout) waiting for {Failure.TypeName(messageType)} and its cascaded messages";
+            return TrackingTimeoutReason(messageType, trackingTimeout);
         }
 
         return null;
     }
+
+    /// <summary>
+    /// Describes a tracking timeout while a message and its cascades were still in flight.
+    /// </summary>
+    /// <param name="messageType">The command or message type.</param>
+    /// <param name="trackingTimeout">The tracking timeout in force.</param>
+    /// <returns>The reason.</returns>
+    internal static string TrackingTimeoutReason(Type messageType, TimeSpan trackingTimeout) =>
+        $"Wolverine tracking timed out after {trackingTimeout} (TrackingTimeout) waiting for {Failure.TypeName(messageType)} and its cascaded messages";
 
     /// <summary>
     /// Tells whether an exception is Wolverine's tracked-session timeout, as opposed to a handler's own

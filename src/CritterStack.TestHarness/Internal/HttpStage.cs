@@ -119,6 +119,56 @@ internal sealed class HttpStage : IHttpStage
         Add(new ThrowsAssertionStep<TException>(predicate));
 
     /// <inheritdoc/>
+    public IHttpStage ThenNotPublished<TMessage>(Func<TMessage, bool>? predicate = null) =>
+        Add(MessageSteps.NotPublished(predicate));
+
+    /// <inheritdoc/>
+    public IHttpStage ThenAttempts<TMessage>(int expected, Func<TMessage, bool>? predicate = null) =>
+        Add(MessageSteps.Attempts(expected, retries: false, predicate));
+
+    /// <inheritdoc/>
+    public IHttpStage ThenRetried<TMessage>(int expected, Func<TMessage, bool>? predicate = null) =>
+        Add(MessageSteps.Attempts(expected, retries: true, predicate));
+
+    /// <inheritdoc/>
+    public IHttpStage ThenDeadLettered<TMessage>(Func<TMessage, bool>? predicate = null) =>
+        Add(MessageSteps.DeadLettered<TMessage, Exception>(expectDeadLetter: true, predicate));
+
+    /// <inheritdoc/>
+    [SuppressMessage("Major Code Smell", "S4018:Generic methods should provide type parameters", Justification = "Implements ThenDeadLettered<TMessage, TException>.")]
+    public IHttpStage ThenDeadLettered<TMessage, TException>(Func<TMessage, bool>? predicate = null)
+        where TException : Exception =>
+        Add(MessageSteps.DeadLettered<TMessage, TException>(expectDeadLetter: true, predicate));
+
+    /// <inheritdoc/>
+    public IHttpStage ThenNotDeadLettered<TMessage>(Func<TMessage, bool>? predicate = null) =>
+        Add(MessageSteps.DeadLettered<TMessage, Exception>(expectDeadLetter: false, predicate));
+
+    /// <inheritdoc/>
+    public IHttpStage ThenScheduled<TMessage>(Func<TMessage, bool>? predicate = null, TimeSpan? delay = null) =>
+        Add(MessageSteps.Scheduled(predicate, delay));
+
+    /// <inheritdoc/>
+    public IHttpStage ThenDocument<TDocument>(object id, Func<TDocument, bool>? predicate = null)
+        where TDocument : class =>
+        Add(MessageSteps.Document<TDocument>(_builder.Store.Current, id, expectDocument: true, predicate));
+
+    /// <inheritdoc/>
+    [SuppressMessage("Major Code Smell", "S4018:Generic methods should provide type parameters", Justification = "Implements IThenStage.ThenNoDocument<TDocument>.")]
+    public IHttpStage ThenNoDocument<TDocument>(object id)
+        where TDocument : class =>
+        Add(MessageSteps.Document<TDocument>(_builder.Store.Current, id, expectDocument: false, null));
+
+    /// <inheritdoc/>
+    public ICommandStage WhenSent(Func<object> message) => _builder.WhenSent(message);
+
+    /// <inheritdoc/>
+    public ICommandStage WhenPublished(Func<object> message) => _builder.WhenPublished(message);
+
+    /// <inheritdoc/>
+    public ICommandStage WhenScheduledMessagesPlayed() => _builder.WhenScheduledMessagesPlayed();
+
+    /// <inheritdoc/>
     public ICommandStage When(Func<object> command) => _builder.When(command);
 
     /// <inheritdoc/>

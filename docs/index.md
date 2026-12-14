@@ -19,6 +19,8 @@ The docs are split by what you need right now.
 - [Choose a projection sync mode](how-to/choose-projection-sync.md)
 - [Test expected exceptions](how-to/test-expected-exceptions.md)
 - [Assert published messages](how-to/assert-published-messages.md)
+- [Test retries and dead letters](how-to/test-retries-and-dead-letters.md)
+- [Test sagas](how-to/test-sagas.md)
 - [Test multi-tenant handlers](how-to/test-multi-tenant-handlers.md)
 - [Query read models](how-to/query-read-models.md)
 - [Test HTTP endpoints](how-to/test-http-endpoints.md)

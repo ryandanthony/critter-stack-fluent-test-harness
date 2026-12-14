@@ -7,8 +7,8 @@
 namespace CritterStack.TestHarness.Internal.Steps;
 
 /// <summary>
-/// An action whose appended-event assertions need stream versions taken just before it runs: <c>When</c> and
-/// <c>WhenHttp</c>.
+/// A tracked action whose appended-event assertions need stream versions taken just before it runs: <c>When</c>,
+/// <c>WhenHttp</c>, <c>WhenSent</c>, <c>WhenPublished</c> and <c>WhenScheduledMessagesPlayed</c>.
 /// </summary>
 internal interface ISnapshottingStep : IActionStep
 {
@@ -17,4 +17,11 @@ internal interface ISnapshottingStep : IActionStep
     /// </summary>
     /// <value>The stream ids.</value>
     HashSet<StreamAddress> SnapshotIds { get; }
+
+    /// <summary>
+    /// Gets the message types the <c>ThenPublished</c> steps after this action expect, filled in by the runner, so the
+    /// tracked session can wait for one that an error policy publishes after its dead-letter record (ADR-0022).
+    /// </summary>
+    /// <value>The expected message types.</value>
+    HashSet<Type> ExpectedMessages { get; }
 }

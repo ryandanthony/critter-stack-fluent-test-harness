@@ -12,7 +12,7 @@ The package depends on Alba, Marten and WolverineFx with a minimum version and *
 | Alba | 8.5.3 | latest stable (9.x included) |
 | PostgreSQL (tests) | 17 | |
 
-Every build runs the full suite and the packaged-consumer check on the minimums. A separate compatibility run repeats both against the newest stable Marten, WolverineFx and Alba on nuget.org, on every push to `main` and every Monday. When a new release breaks the harness, that run opens an issue labelled `compatibility` ([ADR-0018](../architecture-decision-log/ADR-0018-critter-stack-floor-and-latest.md)). Last verified on 2026-11-17 against Marten 9.62.0, WolverineFx 6.64.2 and Alba 9.0.0.
+Every build runs the full suite and the packaged-consumer check on the minimums. A separate compatibility run repeats both against the newest stable Marten, WolverineFx and Alba on nuget.org, on every push to `main` and every Monday. When a new release breaks the harness, that run opens an issue labelled `compatibility` ([ADR-0018](../architecture-decision-log/ADR-0018-critter-stack-floor-and-latest.md)). Last verified on 2026-12-14 against Marten 10.1.0, WolverineFx 7.1.0 and Alba 9.0.0.
 
 The harness library references Alba, Marten and WolverineFx only. A host running WolverineFx 6.44 or later in the default `TypeLoadMode.Dynamic` also needs `WolverineFx.RuntimeCompilation`. That is the host's dependency, not the harness's.
 
@@ -39,3 +39,7 @@ These were verified against the minimum versions and are covered by tests, which
 - `InvokeAsync<T>` returns `default(T)` instead of throwing when the handler returns a different type.
 - `FetchStreamStateAsync` with a `string` id on a `Guid` store returns null instead of throwing, which is why the harness checks the id kind itself.
 - Strongly typed ids are unwrapped with JasperFx's `ValueTypeInfo`, the same rules Marten uses for value type identifiers.
+- Each handler attempt records `ExecutionStarted`; moving to the error queue records `MovedToErrorQueue` with the exception, as the last record for that envelope.
+- An error policy's `And(...)` action runs after the `MovedToErrorQueue` record, so the event it publishes can arrive after Wolverine's own tracking would end.
+- A `ScheduleRetry` records `Requeued` with a future `ScheduledTime`, and Wolverine's own tracking then waits until it times out. The harness's completion condition counts it as done ([ADR-0022](../architecture-decision-log/ADR-0022-attempts-and-completion-from-tracking-records.md)).
+- A saga's `TimeoutMessage` is a `Sent` record with `WasScheduled` set.

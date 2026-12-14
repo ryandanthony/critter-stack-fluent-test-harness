@@ -114,6 +114,44 @@ public interface IThenStage<out TSelf> : IScenario
         where TException : Exception;
 
     /// <summary>
+    /// Loads the document with id <paramref name="id"/> for the scenario's tenant from the current store, after running
+    /// projection sync if anything was written since the last sync, and asserts that it exists and matches
+    /// <paramref name="predicate"/>. Use it for saga state and for read models stored as documents.
+    /// </summary>
+    /// <typeparam name="TDocument">The document type.</typeparam>
+    /// <param name="id">The document id, of the type the document's id has (Guid, string, int, long or a typed id).</param>
+    /// <param name="predicate">Optional check. When null, the document only has to exist.</param>
+    /// <returns>The same stage.</returns>
+    TSelf ThenDocument<TDocument>(object id, Func<TDocument, bool>? predicate = null)
+        where TDocument : class;
+
+    /// <summary>
+    /// Asserts that there is no document with id <paramref name="id"/> for the scenario's tenant in the current store,
+    /// after running projection sync if anything was written since the last sync. A completed saga's document is
+    /// deleted, so this is how a scenario proves a saga finished.
+    /// </summary>
+    /// <typeparam name="TDocument">The document type.</typeparam>
+    /// <param name="id">The document id.</param>
+    /// <returns>The same stage.</returns>
+    [SuppressMessage("Major Code Smell", "S4018:Generic methods should provide type parameters", Justification = "The document type is chosen by the caller; the id doesn't name it.")]
+    TSelf ThenNoDocument<TDocument>(object id)
+        where TDocument : class;
+
+    /// <summary>
+    /// Sends another message to its routed endpoint. See <see cref="IGivenStage.WhenSent"/>.
+    /// </summary>
+    /// <param name="message">Builds the message. Called when the step runs.</param>
+    /// <returns>The command stage, whose Thens refer to this message.</returns>
+    ICommandStage WhenSent(Func<object> message);
+
+    /// <summary>
+    /// Publishes another message to its routed endpoints. See <see cref="IGivenStage.WhenPublished"/>.
+    /// </summary>
+    /// <param name="message">Builds the message. Called when the step runs.</param>
+    /// <returns>The command stage, whose Thens refer to this message.</returns>
+    ICommandStage WhenPublished(Func<object> message);
+
+    /// <summary>
     /// Invokes another command. See <see cref="IGivenStage.When"/>.
     /// </summary>
     /// <param name="command">Builds the command. Called when the step runs.</param>

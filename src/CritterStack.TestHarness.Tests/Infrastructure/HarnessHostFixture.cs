@@ -107,6 +107,15 @@ public abstract class HarnessHostFixture : IAsyncLifetime
     {
     }
 
+    /// <summary>
+    /// Adds host-specific Wolverine configuration, such as durable local queues or error policies, after the shared
+    /// setup.
+    /// </summary>
+    /// <param name="options">The Wolverine options.</param>
+    protected virtual void ConfigureWolverine(WolverineOptions options)
+    {
+    }
+
     /// <inheritdoc/>
     public async ValueTask InitializeAsync()
     {
@@ -136,6 +145,8 @@ public abstract class HarnessHostFixture : IAsyncLifetime
             {
                 options.Discovery.IncludeType(type);
             }
+
+            ConfigureWolverine(options);
         });
     }
 
